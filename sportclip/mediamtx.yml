@@ -1,0 +1,39 @@
+logLevel: info
+
+authMethod: http
+authHTTPAddress: http://api:8000/internal/mediamtx-auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+api: true
+apiAddress: :9997
+
+rtsp: false
+rtmp: false
+webrtc: false
+
+hls: true
+hlsAddress: :8888
+hlsEncryption: false
+hlsAlwaysRemux: true
+hlsVariant: mpegts
+hlsSegmentDuration: 2s
+hlsSegmentCount: 15
+hlsAllowOrigins: ["*"]
+
+srt: true
+srtAddress: :8890
+
+pathDefaults:
+  source: publisher
+  record: yes
+  recordPath: /recordings/%path/%s-%f
+  recordFormat: mpegts
+  recordPartDuration: 1s
+  recordSegmentDuration: 2s
+  recordDeleteAfter: 30m
+
+paths:
+  all_others:

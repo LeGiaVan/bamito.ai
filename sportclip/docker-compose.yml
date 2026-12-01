@@ -1,0 +1,70 @@
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  api:
+    build: ./apps/api
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: sportclip
+      RECORDINGS_DIR: /recordings
+      CLIPS_DIR: /clips
+      LOGO_PATH: /app/assets/logo.png
+      HLS_PUBLIC_BASE: http://192.168.110.114:8887
+      PUBLIC_BASE: http://192.168.110.114:8080
+      SRT_PUBLIC_HOST: 192.168.110.114
+      SRT_PUBLIC_PORT: "8890"
+      SETUP_TOKEN: dev-setup-token
+      ADMIN_PASSWORD: sportclip
+      EXE_DIR: /dist
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - recordings:/recordings
+      - clips:/clips
+      - ./dist:/dist:ro
+    ports:
+      - "8080:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 8s
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - recordings:/recordings
+    ports:
+      - "8890:8890/udp"
+      - "8887:8888"
+      - "9997:9997"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+  recordings:
+  clips:

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>SportClip</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Oswald:wght@500&display=swap" rel="stylesheet"/>
+  <style>
+    :root { --ink:#10231c; --go:#1f6b4a; --mist:#eef4f0; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; font-family:"Be Vietnam Pro",sans-serif; background:var(--mist); color:var(--ink); display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:min(460px,100%); background:#fff; border:1px solid #d7e3dc; padding:36px 32px; }
+    .mark { font-family:Oswald,sans-serif; letter-spacing:.14em; font-size:13px; color:var(--go); }
+    h1 { font-size:28px; line-height:1.2; margin:10px 0 8px; }
+    p { color:#4b6258; line-height:1.55; margin:0 0 24px; }
+    a.btn { display:block; text-align:center; text-decoration:none; padding:14px; font-weight:700; margin-bottom:10px; }
+    .staff { background:var(--ink); color:#fff; }
+    .player { background:#fff; color:var(--ink); border:1px solid #c9d8d0; }
+    .hint { font-size:12px; color:#6b8177; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="mark">SPORTCLIP</div>
+    <h1>Xem lại trận đấu ngay tại sân.</h1>
+    <p>Người chơi quét QR ở ghế nghỉ. Chủ sân không mua thêm máy — cài agent trên PC quầy, trả phí theo số sân. Người chơi xem và tải clip miễn phí.</p>
+    <a class="btn staff" href="/admin">Trang quản lý sân</a>
+    <a class="btn player" href="/c/court_1">Xem thử Sân 1</a>
+    <div class="hint">0đ phần cứng thêm. Không app. Không thu tiền từng pha bóng.</div>
+  </div>
+</body>
+</html>

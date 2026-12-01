@@ -1,0 +1,22 @@
+# Secrets
+.env
+**/.env
+
+# Local media / oversized (GitHub 100MB limit)
+demo_long.mp4
+**/SportClip-Setup.exe
+**/SportClip-Setup.exe~
+*.exe
+
+# Runtime
+sportclip/data/
+sportclip/dist/
+**/__pycache__/
+**/*.pyc
+.venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.cursor/

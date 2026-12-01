@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SportClip AI - Sân 1</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    body { font-family: sans-serif; background: #111; color: #fff; text-align: center; padding: 16px; }
+    video { width: 100%; max-width: 640px; border-radius: 10px; background: #000; }
+    button { background: #10b981; color: white; border: none; padding: 14px 24px; font-size: 16px; font-weight: bold; border-radius: 8px; margin-top: 16px; cursor: pointer; width: 100%; max-width: 640px; }
+    button:disabled { background: #555; }
+    #result { margin-top: 16px; }
+    a { color: #34d399; font-size: 18px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>🏸 SportClip AI — Sân Số 1</h2>
+  <video id="video" controls autoplay muted playsinline></video>
+  <br>
+  <button id="clipBtn" onclick="cutHighlight()">✂️ Cắt 20 giây pha bóng vừa rồi</button>
+  <div id="result"></div>
+
+  <script>
+    const video = document.getElementById('video');
+    // Trỏ tới luồng HLS của MediaMTX (cùng IP với web server)
+    const hlsUrl = `http://${window.location.hostname}:8888/court_1/index.m3u8?cookieCheck=1`;
+
+    if (Hls.isSupported()) {
+      const hls = new Hls();
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsUrl;
+    }
+
+    async function cutHighlight() {
+      const btn = document.getElementById('clipBtn');
+      const resDiv = document.getElementById('result');
+      btn.disabled = true;
+      btn.innerText = "⏳ Đang trích xuất clip...";
+
+      try {
+        const res = await fetch('/api/clip?seconds=20', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail);
+        resDiv.innerHTML = `<p>✅ Xong! <a href="${data.download_url}" download="${data.filename}">Bấm vào đây để tải Highlight (.mp4)</a></p>`;
+      } catch (err) {
+        resDiv.innerHTML = `<p style="color:#f87171;">⚠️ ${err.message}</p>`;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "✂️ Cắt 20 giây pha bóng vừa rồi";
+      }
+    }
+  </script>
+</body>
+</html>

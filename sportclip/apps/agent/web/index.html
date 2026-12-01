@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>SportClip — Cài đặt sân</title>
+  <style>
+    :root { --ink:#14241c; --go:#1f6b4a; --line:#d7e3dc; --bg:#f4f7f5; --bad:#9b3b32; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:760px; margin:0 auto; padding:28px 20px 48px; }
+    h1 { font-size:22px; margin:0 0 8px; }
+    p { color:#5d7369; line-height:1.5; }
+    label { display:block; font-size:12px; font-weight:700; margin:14px 0 6px; }
+    input, select { width:100%; padding:10px; border:1px solid var(--line); font:inherit; background:#fff; }
+    button { font:inherit; font-weight:700; border:0; padding:10px 14px; cursor:pointer; }
+    .go { background:var(--go); color:#fff; }
+    .ghost { background:#fff; border:1px solid var(--line); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    table { width:100%; border-collapse:collapse; background:#fff; margin-top:12px; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); font-size:14px; vertical-align:top; }
+    .msg { min-height:20px; margin-top:12px; }
+    .err { color:var(--bad); }
+    .ok { color:var(--go); }
+    .card { background:#fff; border:1px solid var(--line); padding:16px; margin-top:16px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SportClip Agent</h1>
+  <p>Dán Setup Token từ dashboard, quét camera trong mạng, ghép từng cam với sân. Sau đó agent chạy ngầm, không cần mở cửa sổ.</p>
+
+  <div class="card">
+    <label>Địa chỉ Cloud API</label>
+    <input id="apiBase" value="http://192.168.110.114:8080"/>
+    <label>Setup Token</label>
+    <input id="token" placeholder="dev-setup-token" value="dev-setup-token"/>
+    <div class="row">
+      <button class="go" onclick="activate()">Lấy danh sách sân</button>
+      <button class="ghost" onclick="discover()">Quét camera (~3s)</button>
+    </div>
+    <div id="venue" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <strong>Ghép camera → sân</strong>
+    <p>Không có ONVIF thì dán RTSP tay. Để test không camera, dùng <code>file:D:\bamito.ai\demo.mp4</code>.</p>
+    <table>
+      <thead><tr><th>Sân</th><th>Nguồn RTSP / file:</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row">
+      <button class="go" onclick="save()">Lưu và chạy</button>
+    </div>
+    <div id="out" class="msg"></div>
+  </div>
+</main>
+<script>
+  let courts = [];
+  let cams = [];
+
+  async function api(path, opt={}) {
+    const res = await fetch(path, { headers: {"Content-Type":"application/json"}, ...opt });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || data.detail || "Lỗi " + res.status);
+    return data;
+  }
+
+  async function activate() {
+    const box = document.getElementById("venue");
+    box.textContent = "Đang gọi cloud…";
+    try {
+      const data = await api("/local/activate", {
+        method:"POST",
+        body: JSON.stringify({
+          api_base: document.getElementById("apiBase").value,
+          setup_token: document.getElementById("token").value
+        })
+      });
+      courts = data.courts || [];
+      box.className = "msg ok";
+      box.textContent = (data.venue_name || "Venue") + " · SRT " + data.srt_host + ":" + data.srt_port + " · " + courts.length + " sân";
+      render();
+    } catch (e) {
+      box.className = "msg err";
+      box.textContent = e.message;
+    }
+  }
+
+  async function discover() {
+    const box = document.getElementById("out");
+    box.textContent = "Đang quét WS-Discovery…";
+    try {
+      const data = await api("/local/discover");
+      cams = data.cameras || [];
+      box.className = "msg ok";
+      box.textContent = cams.length ? ("Tìm thấy " + cams.length + " camera") : "Không thấy ONVIF. Dán RTSP tay.";
+      render();
+    } catch (e) {
+      box.className = "msg err";
+      box.textContent = e.message;
+    }
+  }
+
+  function render() {
+    const body = document.getElementById("rows");
+    body.innerHTML = courts.map((c, i) => {
+      const opts = ['<option value="">— chọn cam / nhập tay —</option>']
+        .concat(cams.map(cam => `<option value="${cam.rtsp || cam.xaddr}">${cam.name || cam.ip} (${cam.ip})</option>`))
+        .join("");
+      return `<tr>
+        <td>${c.name}<div style="color:#5d7369;font-size:12px">${c.court_id}</div></td>
+        <td>
+          <select onchange="document.getElementById('rtsp-${i}').value = this.value">${opts}</select>
+          <input id="rtsp-${i}" placeholder="rtsp://user:pass@192.168.1.12:554/stream1"/>
+        </td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="2">Chưa lấy danh sách sân.</td></tr>`;
+  }
+
+  async function save() {
+    const box = document.getElementById("out");
+    const maps = courts.map((c, i) => ({
+      court_id: c.court_id,
+      rtsp: document.getElementById("rtsp-" + i).value.trim()
+    })).filter(m => m.rtsp);
+    if (!maps.length) { box.className = "msg err"; box.textContent = "Cần ít nhất 1 sân có nguồn."; return; }
+    box.textContent = "Đang lưu…";
+    try {
+      const data = await api("/local/save", {
+        method:"POST",
+        body: JSON.stringify({
+          api_base: document.getElementById("apiBase").value,
+          setup_token: document.getElementById("token").value,
+          maps
+        })
+      });
+      box.className = "msg ok";
+      box.textContent = data.message || "Đã lưu. Agent đang đẩy luồng.";
+    } catch (e) {
+      box.className = "msg err";
+      box.textContent = e.message;
+    }
+  }
+</script>
+</body>
+</html>

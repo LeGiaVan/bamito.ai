@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>SportClip</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #111; color: #f4f4f4; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { min-height: 100dvh; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+    h1 { margin: 0; font-size: 16px; font-weight: 600; flex: 1; }
+    #live { border: 0; background: transparent; color: #8d8d8d; font: inherit; font-size: 13px; padding: 0; }
+    #live.on { color: #3dd68c; }
+    #live.on::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #3dd68c; }
+    #infoBtn {
+      width: 28px; height: 28px; border-radius: 50%; border: 1px solid #444;
+      background: transparent; color: #ccc; font: inherit; font-weight: 700; font-size: 14px;
+    }
+    .sheet {
+      display: none; position: fixed; inset: 0; z-index: 20;
+      background: rgba(0,0,0,.55); align-items: flex-end; justify-content: center;
+    }
+    .sheet.on { display: flex; }
+    .sheet .card {
+      width: 100%; max-width: 480px; background: #1a1a1a; color: #eee;
+      padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+      border-radius: 16px 16px 0 0;
+    }
+    .sheet h2 { margin: 0 0 12px; font-size: 16px; }
+    .sheet ol { margin: 0; padding-left: 18px; color: #ccc; }
+    .sheet li { margin: 0 0 8px; }
+    .sheet .ok { width: 100%; margin-top: 14px; border: 0; background: #3dd68c; color: #111; font: inherit; font-weight: 700; padding: 12px; border-radius: 10px; }
+    .frame { position: relative; background: #000; aspect-ratio: 16/9; }
+    video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(0,0,0,.7); }
+    .overlay.hidden { display: none; }
+    .overlay p { margin: 8px 0 0; color: #bbb; }
+    .tap { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); color: #fff; font-weight: 700; }
+    .tap.hidden { display: none; }
+    .wait {
+      position: absolute; inset: 0; z-index: 3;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; background: rgba(0,0,0,.5); color: #fff; font-weight: 600;
+      pointer-events: none;
+    }
+    .wait.hidden { display: none; }
+    .spin {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(255,255,255,.25); border-top-color: #3dd68c;
+      border-radius: 50%; animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .snd {
+      position: absolute; right: 10px; bottom: 10px; z-index: 2;
+      border: 0; background: rgba(0,0,0,.55); color: #fff;
+      font: inherit; font-size: 13px; font-weight: 600;
+      padding: 8px 10px; border-radius: 8px;
+    }
+    .panel { padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); }
+    .lab { font-size: 12px; color: #8a8a8a; font-weight: 600; margin: 0 0 8px; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
+    .chips button { flex: 1; border: 0; background: #1c1c1c; color: #eee; font: inherit; padding: 10px 8px; border-radius: 10px; }
+    .chips button.on { background: #3dd68c; color: #111; font-weight: 600; }
+    .tl { position: relative; height: 56px; touch-action: none; }
+    .rail { position: absolute; left: 0; right: 0; top: 22px; height: 8px; background: #2a2a2a; border-radius: 4px; }
+    .win {
+      position: absolute; top: 10px; height: 32px;
+      background: rgba(61,214,140,.28);
+      border: 2px solid #3dd68c;
+      border-radius: 6px;
+      pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .win span {
+      font-size: 11px; font-weight: 700; color: #111; background: #3dd68c;
+      padding: 1px 6px; border-radius: 4px;
+    }
+    .knob { position: absolute; top: 14px; width: 24px; height: 24px; margin-left: -12px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 3px rgba(61,214,140,.35); }
+    .ticks { position: absolute; inset: 0; pointer-events: none; }
+    .tick { position: absolute; top: 42px; font-size: 10px; color: #8a8a8a; white-space: nowrap; }
+    .sel { margin: 4px 0 14px; font-size: 14px; color: #3dd68c; font-weight: 600; }
+    .seg { display: flex; margin: 0 0 16px; background: #1c1c1c; border-radius: 10px; overflow: hidden; }
+    .seg button { flex: 1; border: 0; background: transparent; color: #aaa; font: inherit; padding: 10px; }
+    .seg button.on { background: #2a2a2a; color: #fff; font-weight: 600; }
+    .cta { width: 100%; border: 0; background: #3dd68c; color: #111; font: inherit; font-weight: 700; padding: 16px; border-radius: 12px; text-align: center; text-decoration: none; display: block; }
+    .cta:disabled { opacity: .5; }
+    .cta.ghost { background: transparent; color: #eee; border: 1px solid #444; margin-top: 8px; }
+    .done { display: none; }
+    .done.on { display: block; }
+    #status { min-height: 22px; margin: 0 0 10px; font-size: 14px; color: #aaa; text-align: center; }
+    .err { color: #ff8a7a; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="name">Đang mở sân…</h1>
+    <button type="button" id="infoBtn" aria-label="Hướng dẫn">i</button>
+    <button type="button" id="live">Live</button>
+  </header>
+  <div class="frame">
+    <video id="video" autoplay muted playsinline webkit-playsinline></video>
+    <button type="button" class="snd" id="snd">Bật tiếng</button>
+    <div class="wait" id="wait"><div class="spin"></div><span id="waitMsg">Đang tải…</span></div>
+    <div class="tap hidden" id="tap">Chạm để phát</div>
+    <div class="overlay hidden" id="gate"><div><h2 id="gt">Đang tải</h2><p id="gd"></p></div></div>
+  </div>
+  <div class="panel">
+    <p class="lab">Chọn lúc</p>
+    <div class="chips" id="chips"></div>
+    <div class="tl" id="tl">
+      <div class="rail"></div>
+      <div class="win" id="win"><span id="winlab">20s</span></div>
+      <div class="ticks" id="ticks"></div>
+      <div class="knob" id="knob"></div>
+    </div>
+    <div class="sel" id="sel">Cắt 20 giây</div>
+    <p class="lab">Độ dài clip</p>
+    <div class="seg">
+      <button type="button" data-d="15">15s</button>
+      <button type="button" data-d="20" class="on">20s</button>
+      <button type="button" data-d="30">30s</button>
+    </div>
+    <p id="status"></p>
+    <button type="button" class="cta" id="dl">Tải clip</button>
+    <div class="done" id="done">
+      <a class="cta" id="save" href="#" download>Tải về máy</a>
+      <button type="button" class="cta ghost" id="again">Cắt đoạn khác</button>
+    </div>
+  </div>
+  <div class="sheet" id="sheet">
+    <div class="card">
+      <h2>Cách dùng</h2>
+      <ol>
+        <li>Bấm Vừa rồi / 1 phút / 5 phút / 10 phút, hoặc kéo thanh.</li>
+        <li>Khung xanh là đoạn sẽ tải. Đổi 15s / 20s / 30s nếu cần.</li>
+        <li>Bấm Tải clip. Khi xong, bấm Tải về máy.</li>
+      </ol>
+      <button type="button" class="ok" id="sheetOk">Đã hiểu</button>
+    </div>
+  </div>
+  <script>
+    const courtId = location.pathname.split("/").filter(Boolean).pop();
+    const video = document.getElementById("video");
+    const shortLabel = { "-20": "Vừa rồi", "-60": "1 phút", "-300": "5 phút", "-600": "10 phút" };
+    let session = null, hls = null, liveMode = true, attached = "";
+    let duration = 20, back = 0, dragging = false, durSet = false, activeOff = null;
+    let viewLeft = 90, viewRight = 0, dragLeft = 90, dragRight = 0;
+    let wantSound = false;
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const rewind = () => session?.window?.max_rewind_seconds || 0;
+    function syncSoundBtn() {
+      document.getElementById("snd").textContent = video.muted ? "Bật tiếng" : "Tắt tiếng";
+    }
+    function enableSound() {
+      wantSound = true;
+      video.muted = false;
+      video.volume = 1;
+      syncSoundBtn();
+    }
+    function gate(title, text, show) {
+      document.getElementById("gt").textContent = title;
+      document.getElementById("gd").textContent = text;
+      document.getElementById("gate").classList.toggle("hidden", !show);
+    }
+    function setBusy(on, msg) {
+      if (msg) document.getElementById("waitMsg").textContent = msg;
+      document.getElementById("wait").classList.toggle("hidden", !on);
+      if (on) document.getElementById("tap").classList.add("hidden");
+    }
+    function tryPlay() {
+      if (wantSound) {
+        video.muted = false;
+        video.volume = 1;
+      }
+      const p = video.play();
+      if (p) {
+        p.then(() => {
+          setBusy(false);
+          document.getElementById("tap").classList.add("hidden");
+        }).catch(() => {
+          if (video.seeking || video.readyState < 2) {
+            setBusy(true, "Đang tải…");
+            return;
+          }
+          setBusy(false);
+          document.getElementById("tap").classList.remove("hidden");
+        });
+      }
+      syncSoundBtn();
+    }
+    function attach(url) {
+      if (attached === url && (hls || video.getAttribute("src"))) return;
+      if (hls) { hls.destroy(); hls = null; }
+      video.removeAttribute("src");
+      attached = url || "";
+      if (!url) return;
+      setBusy(true, "Đang tải…");
+      video.muted = !wantSound;
+      video.volume = 1;
+      if (!ios && window.Hls && Hls.isSupported()) {
+        hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 8,
+          maxBufferLength: 12,
+          maxMaxBufferLength: 24
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, tryPlay);
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (!data.fatal) return;
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+          else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+        });
+      } else {
+        video.src = url;
+        video.addEventListener("loadedmetadata", tryPlay, { once: true });
+      }
+      tryPlay();
+    }
+    const pad2 = n => String(n).padStart(2, "0");
+    function nowMs() {
+      return session?.window?.end ? new Date(session.window.end).getTime() : Date.now();
+    }
+    function wall(secAgo) {
+      const d = new Date(nowMs() - Math.max(0, secAgo) * 1000);
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+    function setView() {
+      const max = rewind() || 1;
+      const clipEnd = Math.max(0, Math.min(max, back));
+      const clipStart = Math.min(max, clipEnd + duration);
+      const pad = Math.max(24, duration * 2.5);
+      viewRight = Math.max(0, clipEnd - pad);
+      viewLeft = Math.min(max, clipStart + pad);
+      if (viewLeft - viewRight < duration + 48) viewLeft = Math.min(max, viewRight + duration + 48);
+    }
+    function layout() {
+      if (!dragging) setView();
+      const max = rewind() || 1;
+      const clipEnd = Math.max(0, Math.min(max, back));
+      const clipStart = Math.min(max, clipEnd + duration);
+      const leftBound = dragging ? dragLeft : viewLeft;
+      const rightBound = dragging ? dragRight : viewRight;
+      const span = Math.max(1, leftBound - rightBound);
+      const toPct = secAgo => ((leftBound - secAgo) / span) * 100;
+      const left = Math.max(0, Math.min(100, toPct(clipStart)));
+      const right = Math.max(0, Math.min(100, toPct(clipEnd)));
+      const win = document.getElementById("win");
+      win.style.left = left + "%";
+      win.style.width = Math.max(right - left, 12) + "%";
+      document.getElementById("knob").style.left = right + "%";
+      document.getElementById("winlab").textContent = duration + "s";
+      document.getElementById("sel").textContent = `${wall(clipStart)} – ${wall(clipEnd)}`;
+      let tickHtml = "";
+      for (let i = 0; i <= 2; i++) {
+        const ago = leftBound - (i / 2) * span;
+        const pct = (i / 2) * 100;
+        const shift = i === 0 ? "translateX(0)" : i === 2 ? "translateX(-100%)" : "translateX(-50%)";
+        tickHtml += `<div class="tick" style="left:${pct}%;transform:${shift}">${wall(ago)}</div>`;
+      }
+      document.getElementById("ticks").innerHTML = tickHtml;
+    }
+    function setLiveUi() {
+      document.getElementById("live").classList.toggle("on", liveMode);
+      document.getElementById("live").textContent = liveMode ? "Live" : "Về live";
+    }
+    function chips() {
+      const wrap = document.getElementById("chips");
+      wrap.innerHTML = (session?.suggestions || []).map(s => {
+        const label = shortLabel[String(s.offset)] || s.label;
+        const on = Number(s.offset) === activeOff ? " on" : "";
+        return `<button type="button" class="${on.trim()}" data-off="${s.offset}">${label}</button>`;
+      }).join("");
+      wrap.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          activeOff = Number(btn.dataset.off);
+          back = Math.min(rewind(), Math.abs(activeOff));
+          wrap.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+          layout();
+          previewWindow();
+        };
+      });
+    }
+    function selectedRange() {
+      const end = new Date(session.window.end);
+      const stop = new Date(end.getTime() - back * 1000);
+      return { start: new Date(stop.getTime() - duration * 1000) };
+    }
+    async function load() {
+      const res = await fetch(`/api/v1/player/${courtId}/session`);
+      if (!res.ok) throw new Error("Không tìm thấy sân.");
+      session = await res.json();
+      if (!durSet) {
+        duration = session.clip_default || duration;
+        durSet = true;
+        document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === duration));
+      }
+      document.getElementById("name").textContent = session.court.name;
+      back = Math.min(back, rewind());
+      chips();
+      layout();
+      setLiveUi();
+      if (liveMode && session.court.live && session.hls_url) {
+        gate("", "", false);
+        attach(session.hls_url);
+      } else if (rewind() > 0) {
+        gate("", "", false);
+        if (!liveMode) previewWindow();
+      } else {
+        setBusy(false);
+        gate("Chưa có hình", "Đợi camera sân.", true);
+      }
+    }
+    function previewWindow() {
+      if (!session?.dvr_url) return;
+      liveMode = false;
+      setLiveUi();
+      setBusy(true, "Đang tua…");
+      const seek = () => {
+        const t = Math.max(0, rewind() - back - duration);
+        const go = () => {
+          video.addEventListener("seeked", tryPlay, { once: true });
+          if (video.duration && isFinite(video.duration)) {
+            video.currentTime = Math.min(Math.max(0, video.duration - 0.4), t);
+          } else {
+            tryPlay();
+          }
+        };
+        if (video.readyState >= 1) go();
+        else video.addEventListener("loadedmetadata", go, { once: true });
+      };
+      if (attached !== session.dvr_url) {
+        attached = "";
+        attach(session.dvr_url);
+        video.addEventListener("loadedmetadata", seek, { once: true });
+        if (hls) hls.on(Hls.Events.MANIFEST_PARSED, seek);
+      } else {
+        seek();
+      }
+    }
+    function showCut() {
+      document.getElementById("dl").style.display = "";
+      document.getElementById("done").classList.remove("on");
+      document.getElementById("status").textContent = "";
+    }
+    async function cut() {
+      const btn = document.getElementById("dl");
+      const status = document.getElementById("status");
+      btn.disabled = true;
+      status.textContent = "Đang cắt clip…";
+      const res = await fetch(`/api/v1/player/${courtId}/clips`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ duration, start: selectedRange().start.toISOString() })
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      if (!res.ok) {
+        status.innerHTML = `<span class="err">${data.detail || "Không cắt được"}</span>`;
+        return;
+      }
+      const save = document.getElementById("save");
+      save.href = data.download_url;
+      save.setAttribute("download", data.filename);
+      status.textContent = "Đã cắt xong. Bấm nút lớn bên dưới để lưu vào máy.";
+      btn.style.display = "none";
+      document.getElementById("done").classList.add("on");
+      save.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    const tl = document.getElementById("tl");
+    function posFromEvent(e) {
+      const r = tl.getBoundingClientRect();
+      const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+      const t = Math.max(0, Math.min(1, x / r.width));
+      back = dragLeft - t * Math.max(1, dragLeft - dragRight);
+      back = Math.max(0, Math.min(rewind(), back));
+      activeOff = null;
+      document.querySelectorAll(".chips button").forEach(b => b.classList.remove("on"));
+      layout();
+    }
+    tl.addEventListener("pointerdown", e => {
+      setView();
+      dragLeft = viewLeft;
+      dragRight = viewRight;
+      dragging = true;
+      tl.setPointerCapture(e.pointerId);
+      posFromEvent(e);
+    });
+    tl.addEventListener("pointermove", e => { if (dragging) posFromEvent(e); });
+    tl.addEventListener("pointerup", () => {
+      dragging = false;
+      setView();
+      layout();
+      previewWindow();
+    });
+    tl.addEventListener("pointercancel", () => { dragging = false; });
+    document.querySelectorAll(".seg button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".seg button").forEach(b => b.classList.remove("on"));
+        btn.classList.add("on");
+        duration = Number(btn.dataset.d);
+        setView();
+        layout();
+      };
+    });
+    document.getElementById("dl").onclick = cut;
+    document.getElementById("again").onclick = showCut;
+    document.getElementById("infoBtn").onclick = () => document.getElementById("sheet").classList.add("on");
+    document.getElementById("sheetOk").onclick = () => document.getElementById("sheet").classList.remove("on");
+    document.getElementById("sheet").onclick = e => {
+      if (e.target.id === "sheet") e.currentTarget.classList.remove("on");
+    };
+    document.getElementById("snd").onclick = e => {
+      e.stopPropagation();
+      if (video.muted) enableSound();
+      else { wantSound = false; video.muted = true; }
+      syncSoundBtn();
+      tryPlay();
+    };
+    document.getElementById("tap").onclick = () => { enableSound(); tryPlay(); };
+    video.addEventListener("click", () => { enableSound(); tryPlay(); });
+    video.addEventListener("loadstart", () => setBusy(true, "Đang tải…"));
+    video.addEventListener("waiting", () => setBusy(true, "Mạng chậm, đang tải…"));
+    video.addEventListener("stalled", () => setBusy(true, "Mạng chậm, đang tải…"));
+    video.addEventListener("seeking", () => setBusy(true, "Đang tua…"));
+    video.addEventListener("seeked", tryPlay);
+    video.addEventListener("playing", () => {
+      setBusy(false);
+      document.getElementById("tap").classList.add("hidden");
+    });
+    video.addEventListener("canplay", tryPlay);
+    video.addEventListener("pause", () => {
+      if (video.ended || video.seeking || video.readyState < 3) return;
+      tryPlay();
+    });
+    document.getElementById("live").onclick = () => {
+      back = 0;
+      liveMode = true;
+      activeOff = null;
+      attached = "";
+      layout();
+      chips();
+      setLiveUi();
+      if (session?.hls_url) attach(session.hls_url);
+    };
+    load().catch(err => { setBusy(false); gate("Không mở được sân", err.message, true); });
+    setInterval(() => { if (liveMode) load().catch(() => {}); }, 20000);
+  </script>
+</body>
+</html>

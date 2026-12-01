@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>SportClip Quản lý</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Oswald:wght@500&display=swap" rel="stylesheet"/>
+  <style>
+    :root { --ink:#14241c; --line:#d7e3dc; --go:#1f6b4a; --bg:#f4f7f5; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Be Vietnam Pro",sans-serif; background:var(--bg); color:var(--ink); }
+    header { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; background:#fff; border-bottom:1px solid var(--line); }
+    .brand { font-family:Oswald,sans-serif; letter-spacing:.14em; color:var(--go); font-size:13px; }
+    button, .btn { font-family:inherit; border:1px solid var(--line); background:#fff; padding:8px 12px; cursor:pointer; font-weight:600; text-decoration:none; color:inherit; display:inline-block; }
+    .btn.go { background:var(--go); color:#fff; border-color:var(--go); }
+    main { padding:20px; max-width:980px; margin:0 auto; }
+    .hidden { display:none !important; }
+    .login { max-width:360px; margin:12vh auto; background:#fff; padding:28px; border:1px solid var(--line); }
+    h1 { font-size:22px; margin:8px 0 16px; }
+    label { display:block; font-size:12px; font-weight:700; margin:12px 0 6px; }
+    input, select { width:100%; padding:10px; border:1px solid var(--line); font:inherit; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+    .card { background:#fff; border:1px solid var(--line); padding:16px; }
+    .muted { color:#5d7369; font-size:13px; }
+    .token { font-family:ui-monospace,monospace; background:#f4f7f5; padding:10px; word-break:break-all; }
+    ol { color:#4b6258; line-height:1.6; }
+    @media print {
+      header, nav, .no-print, #login, #dash { display:none !important; }
+      #printSheet { display:block !important; }
+      body { background:#fff; }
+    }
+    #printSheet { display:none; text-align:center; padding:40px; }
+  </style>
+</head>
+<body>
+  <div id="login" class="login">
+    <div class="brand">SPORTCLIP</div>
+    <h1>Quản lý sân</h1>
+    <p class="muted">Mật khẩu mặc định local: <code>sportclip</code></p>
+    <label>Mật khẩu</label>
+    <input id="password" type="password"/>
+    <p id="loginErr" class="muted"></p>
+    <button class="btn go" style="width:100%;margin-top:12px" onclick="login()">Đăng nhập</button>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <div><div class="brand">SPORTCLIP</div><strong id="venueName">Venue</strong></div>
+      <nav>
+        <button onclick="show('home')">Tổng quan</button>
+        <button onclick="show('courts')">Sân & QR</button>
+        <button onclick="logout()">Thoát</button>
+      </nav>
+    </header>
+    <main id="dash">
+      <section id="home">
+        <h1>Tổng quan</h1>
+        <div class="grid" id="kpis"></div>
+        <div class="card" style="margin-top:16px">
+          <strong>Cài Agent trên PC quầy</strong>
+          <ol>
+            <li>Tải <code>SportClip-Setup.exe</code></li>
+            <li>Chạy file, dán Setup Token bên dưới</li>
+            <li>Quét camera hoặc dán RTSP / <code>file:D:\bamito.ai\demo.mp4</code></li>
+            <li>Ghép cam → sân, lưu</li>
+            <li>Để máy chạy — không cần mở cửa sổ</li>
+          </ol>
+          <p>Setup Token</p>
+          <div class="token" id="setupToken"></div>
+          <p class="muted" id="srtLine"></p>
+          <a class="btn go" id="exeBtn" href="/download/SportClip-Setup.exe">Tải SportClip-Setup.exe</a>
+          <p class="muted" style="margin-top:10px">Trình duyệt có thể báo file “isn't commonly downloaded”. Bấm Keep → Keep anyway. File chưa ký số đến Giai đoạn 5.</p>
+        </div>
+      </section>
+      <section id="courts" class="hidden">
+        <h1>Sân & mã QR</h1>
+        <p class="muted">In QR, dán tại ghế đúng sân. Khách quét là xem 30 phút gần nhất, không cần tài khoản.</p>
+        <div class="grid" id="courtCards"></div>
+        <div class="card" style="margin-top:16px">
+          <strong>Thêm sân</strong>
+          <div class="grid" style="margin-top:8px">
+            <div><label>Tên</label><input id="cName" placeholder="Sân 4"/></div>
+            <div><label>ID (URL)</label><input id="cId" placeholder="court_4"/></div>
+            <div>
+              <label>Môn</label>
+              <select id="cSport">
+                <option value="badminton">Cầu lông</option>
+                <option value="pickleball">Pickleball</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn go" style="margin-top:12px" onclick="createCourt()">Thêm sân</button>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="printSheet">
+    <div class="brand">SPORTCLIP</div>
+    <h1 id="printTitle"></h1>
+    <p id="printSub"></p>
+    <div id="printQr" style="display:inline-block;margin:20px"></div>
+    <p>Quét để xem trận của bạn — tua lại tối đa 30 phút.</p>
+  </div>
+  <script>
+    async function api(url, opt={}) {
+      const res = await fetch(url, { credentials:"same-origin", headers: {"Content-Type":"application/json", ...(opt.headers||{})}, ...opt });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Lỗi");
+      return data;
+    }
+    async function boot() {
+      try {
+        const me = await api("/api/v1/admin/me");
+        document.getElementById("login").classList.add("hidden");
+        document.getElementById("app").classList.remove("hidden");
+        document.getElementById("venueName").textContent = me.venue;
+        document.getElementById("setupToken").textContent = me.setup_token;
+        document.getElementById("srtLine").textContent = `SRT ${me.srt_host}:${me.srt_port}`;
+        document.getElementById("exeBtn").style.display = me.exe_ready ? "inline-block" : "none";
+        const stats = await api("/api/v1/admin/stats");
+        document.getElementById("kpis").innerHTML = `
+          <div class="card"><h3>${stats.clips_today}</h3><div class="muted">Clip hôm nay</div></div>
+          <div class="card"><h3>${stats.clips_total}</h3><div class="muted">Tổng clip</div></div>
+          <div class="card"><h3>${(stats.agents||[]).length}</h3><div class="muted">Agent đã heartbeat</div></div>`;
+        await loadCourts();
+      } catch {
+        document.getElementById("login").classList.remove("hidden");
+        document.getElementById("app").classList.add("hidden");
+      }
+    }
+    function show(id) {
+      document.getElementById("home").classList.toggle("hidden", id !== "home");
+      document.getElementById("courts").classList.toggle("hidden", id !== "courts");
+    }
+    async function login() {
+      try {
+        await api("/api/v1/admin/login", { method:"POST", body: JSON.stringify({ password: document.getElementById("password").value }) });
+        boot();
+      } catch (e) { document.getElementById("loginErr").textContent = e.message; }
+    }
+    async function logout() { await api("/api/v1/admin/logout", { method:"POST" }); location.reload(); }
+    async function loadCourts() {
+      const rows = await api("/api/v1/admin/courts");
+      document.getElementById("courtCards").innerHTML = rows.map(c => `
+        <div class="card">
+          <h3 style="margin:0 0 6px">${c.name}</h3>
+          <div class="muted">${c.sport} · ${c.live ? "Camera online" : "Offline"} · ${c.clip_count} clip</div>
+          <div class="muted" style="margin:8px 0">${c.qr_url}</div>
+          <button class="btn" onclick="printQr('${c.qr_url}','${c.name}','${c.sport}')">In QR</button>
+          <a class="btn" href="${c.player_url}" target="_blank">Mở trang khách</a>
+        </div>`).join("");
+    }
+    async function createCourt() {
+      await api("/api/v1/admin/courts", {
+        method:"POST",
+        body: JSON.stringify({
+          name: document.getElementById("cName").value,
+          court_id: document.getElementById("cId").value,
+          sport: document.getElementById("cSport").value
+        })
+      });
+      ["cName","cId"].forEach(id => document.getElementById(id).value = "");
+      loadCourts();
+    }
+    function printQr(url, name, sport) {
+      document.getElementById("printTitle").textContent = name;
+      document.getElementById("printSub").textContent = sport + " · Quét khi ngồi sân";
+      const box = document.getElementById("printQr");
+      box.innerHTML = "";
+      new QRCode(box, { text: url, width: 240, height: 240 });
+      setTimeout(() => window.print(), 250);
+    }
+    boot();
+  </script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>SportClip</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: #0a0a0a; color: #f3f3f1; font-family: "Be Vietnam Pro", system-ui, sans-serif; }
+    body { min-height: 100dvh; }
+    .app { min-height: 100dvh; display: flex; flex-direction: column; }
+    .top {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+      gap: 12px;
+    }
+    .kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8d8d88; }
+    h1 { font-size: 17px; font-weight: 650; margin: 3px 0 0; }
+    .live {
+      display: none; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+      letter-spacing: .08em; color: #fff; background: #e23d2f; padding: 6px 9px; border-radius: 999px;
+    }
+    .live.on { display: flex; }
+    .live i { width: 6px; height: 6px; background: #fff; border-radius: 50%; }
+    .stage { position: relative; flex: 1; background: #000; display: flex; align-items: center; min-height: 42vw; }
+    video { width: 100%; height: 100%; max-height: 62dvh; object-fit: contain; background: #000; }
+    .veil {
+      position: absolute; inset: 0; background: #0a0a0a;
+      display: flex; align-items: center; justify-content: center; padding: 28px 20px;
+    }
+    .veil.hidden { display: none; }
+    .veil-box { width: min(360px, 100%); }
+    .veil-box p { color: #b5b5ae; line-height: 1.55; font-size: 14px; margin: 8px 0 22px; }
+    .go {
+      width: 100%; border: 0; background: #f4efe6; color: #111; font: inherit; font-weight: 700;
+      font-size: 16px; padding: 16px; border-radius: 14px;
+    }
+    .dock { padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); }
+    .time { display: flex; justify-content: space-between; color: #8d8d88; font-size: 12px; margin-bottom: 8px; }
+    input[type=range] { width: 100%; accent-color: #f4efe6; height: 28px; }
+    .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .acts button {
+      border: 0; background: #1c1c1c; color: #f3f3f1; font: inherit; font-weight: 600;
+      font-size: 15px; padding: 14px; border-radius: 12px;
+    }
+    .acts button.primary { background: #f4efe6; color: #111; }
+    .acts button:disabled { opacity: .35; }
+    .hint { text-align: center; color: #6f6f6a; font-size: 12px; margin-top: 12px; }
+    @media (min-width: 720px) {
+      .app { max-width: 560px; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div>
+        <div class="kicker" id="venue">SportClip</div>
+        <h1 id="title">Đang mở sân…</h1>
+      </div>
+      <div class="live" id="livePill"><i></i>LIVE</div>
+    </header>
+    <div class="stage">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="veil" id="veil">
+        <div class="veil-box">
+          <div class="kicker" id="veilKicker">Sân của bạn</div>
+          <h1 id="veilTitle">Xem trận ngay trên điện thoại</h1>
+          <p id="veilText">Đang kiểm tra camera…</p>
+          <button class="go" id="startBtn" hidden>Bắt đầu giờ chơi</button>
+        </div>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="time"><span id="tLeft">−30:00</span><span id="remain">—</span></div>
+      <input id="bar" type="range" min="0" max="1" value="1" step="0.001" disabled>
+      <div class="acts">
+        <button id="backBtn" disabled>Pha vừa rồi −10s</button>
+        <button class="primary" id="liveBtn" disabled>Về LIVE</button>
+      </div>
+      <div class="hint">Chỉ xem được trên Wi‑Fi sân · Tua lại tối đa 30 phút</div>
+    </div>
+  </div>
+  <script>
+    const slug = location.pathname.split("/").filter(Boolean).pop();
+    const video = document.getElementById("video");
+    const bar = document.getElementById("bar");
+    const veil = document.getElementById("veil");
+    const startBtn = document.getElementById("startBtn");
+    let hls = null;
+    let attached = "";
+    let dragging = false;
+
+    const pad = (n) => String(Math.max(0, Math.floor(n))).padStart(2, "0");
+    const clock = (sec) => `${pad(sec / 60)}:${pad(sec % 60)}`;
+    const remainText = (sec) => {
+      const m = Math.floor(sec / 60);
+      return m >= 60 ? `Còn ${Math.floor(m / 60)} giờ ${m % 60} phút` : `Còn ${m} phút`;
+    };
+
+    function seekable() {
+      if (!video.seekable.length) return null;
+      const i = video.seekable.length - 1;
+      return { start: video.seekable.start(0), end: video.seekable.end(i) };
+    }
+    function liveEdge() {
+      if (hls && Number.isFinite(hls.liveSyncPosition)) return hls.liveSyncPosition;
+      const s = seekable();
+      return s ? s.end : video.duration || 0;
+    }
+    function behindLive() {
+      return liveEdge() - video.currentTime > 4;
+    }
+    function syncBar() {
+      const s = seekable();
+      if (!s || dragging) return;
+      const span = Math.max(0.001, s.end - s.start);
+      bar.min = 0;
+      bar.max = 1;
+      bar.value = (video.currentTime - s.start) / span;
+      const back = Math.max(0, liveEdge() - video.currentTime);
+      document.getElementById("tLeft").textContent = back > 1 ? `−${clock(back)}` : "LIVE";
+    }
+    function attach(url) {
+      if (!url || url === attached) return;
+      attached = url;
+      if (hls) { hls.destroy(); hls = null; }
+      if (Hls.isSupported()) {
+        hls = new Hls({
+          lowLatencyMode: false,
+          liveSyncDurationCount: 3,
+          maxBufferLength: 24,
+          maxMaxBufferLength: 48,
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = url;
+      }
+      video.play().catch(() => {});
+    }
+    function setWatching(on) {
+      veil.classList.toggle("hidden", on);
+      bar.disabled = !on;
+      document.getElementById("backBtn").disabled = !on;
+      document.getElementById("liveBtn").disabled = !on;
+    }
+
+    async function load() {
+      const res = await fetch(`/api/player/${slug}/session`);
+      if (!res.ok) throw new Error("Không tìm thấy sân.");
+      const data = await res.json();
+      document.getElementById("venue").textContent = data.venue;
+      document.getElementById("title").textContent = `${data.court.name} · ${data.court.sport_label}`;
+      document.getElementById("veilKicker").textContent = `${data.court.name} · ${data.court.sport_label}`;
+      if (data.session) {
+        document.getElementById("remain").textContent = remainText(data.session.remaining_seconds);
+        document.getElementById("livePill").classList.toggle("on", data.court.live_camera && !behindLive());
+        if (!data.court.hls_url) {
+          setWatching(false);
+          startBtn.hidden = true;
+          document.getElementById("veilTitle").textContent = "Camera chưa sẵn sàng";
+          document.getElementById("veilText").textContent = "Giữ máy trên Wi‑Fi sân, đợi camera lên hình.";
+          return data;
+        }
+        setWatching(true);
+        attach(data.court.hls_url);
+      } else {
+        document.getElementById("remain").textContent = `${data.session_minutes} phút / lượt`;
+        document.getElementById("livePill").classList.remove("on");
+        setWatching(false);
+        startBtn.hidden = false;
+        document.getElementById("veilTitle").textContent = "Bắt đầu giờ chơi";
+        document.getElementById("veilText").textContent = data.message;
+      }
+      return data;
+    }
+
+    startBtn.onclick = async () => {
+      startBtn.disabled = true;
+      try {
+        await fetch(`/api/player/${slug}/start`, { method: "POST" });
+        await load();
+      } finally {
+        startBtn.disabled = false;
+      }
+    };
+    document.getElementById("backBtn").onclick = () => {
+      video.currentTime = Math.max(0, video.currentTime - 10);
+    };
+    document.getElementById("liveBtn").onclick = () => {
+      const edge = liveEdge();
+      if (edge) video.currentTime = edge;
+    };
+    bar.onpointerdown = () => { dragging = true; };
+    bar.onpointerup = () => { dragging = false; };
+    bar.oninput = () => {
+      const s = seekable();
+      if (!s) return;
+      video.currentTime = s.start + Number(bar.value) * (s.end - s.start);
+    };
+    video.addEventListener("timeupdate", () => {
+      syncBar();
+      document.getElementById("livePill").classList.toggle("on", !behindLive() && attached);
+    });
+
+    load().catch((err) => {
+      document.getElementById("veilTitle").textContent = "Không mở được sân";
+      document.getElementById("veilText").textContent = err.message;
+    });
+    setInterval(() => load().catch(() => {}), 20000);
+  </script>
+</body>
+</html>
