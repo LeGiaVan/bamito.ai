@@ -20,12 +20,12 @@ services:
       RECORDINGS_DIR: /recordings
       CLIPS_DIR: /clips
       LOGO_PATH: /app/assets/logo.png
-      HLS_PUBLIC_BASE: http://192.168.110.114:8887
-      PUBLIC_BASE: http://192.168.110.114:8080
-      SRT_PUBLIC_HOST: 192.168.110.114
-      SRT_PUBLIC_PORT: "8890"
-      SETUP_TOKEN: dev-setup-token
-      ADMIN_PASSWORD: sportclip
+      HLS_PUBLIC_BASE: ${HLS_PUBLIC_BASE:-http://127.0.0.1:8887}
+      PUBLIC_BASE: ${PUBLIC_BASE:-http://127.0.0.1:8080}
+      SRT_PUBLIC_HOST: ${SRT_PUBLIC_HOST:-127.0.0.1}
+      SRT_PUBLIC_PORT: ${SRT_PUBLIC_PORT:-8890}
+      SETUP_TOKEN: ${SETUP_TOKEN:-dev-setup-token}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-sportclip}
       EXE_DIR: /dist
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}

@@ -4,6 +4,8 @@ Người chơi quét QR tại ghế, xem lại 30 phút gần nhất, cắt clip
 
 Tài liệu này theo **thứ tự làm việc**. Làm xong bước trên mới sang bước dưới.
 
+Tự bật server / VPS để test: [hdsd-deploy.md](hdsd-deploy.md).
+
 ---
 
 ## Bước 1 — Chuẩn bị (chỉ lần đầu)
