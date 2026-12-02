@@ -1,0 +1,20 @@
+name: Keep Hugging Face Space awake
+
+on:
+  schedule:
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping SportClip health
+        env:
+          URL: ${{ vars.HF_SPACE_URL }}
+        run: |
+          if [ -z "$URL" ]; then
+            echo "Set repository variable HF_SPACE_URL to https://<space>.hf.space"
+            exit 1
+          fi
+          curl -fsS --retry 10 --retry-delay 15 --max-time 180 "$URL/api/v1/health"

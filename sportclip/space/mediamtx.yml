@@ -1,0 +1,43 @@
+logLevel: info
+
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+      - action: api
+
+api: true
+apiAddress: 127.0.0.1:9997
+
+rtsp: false
+rtmp: false
+webrtc: false
+
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsEncryption: false
+hlsAlwaysRemux: true
+hlsVariant: mpegts
+hlsSegmentDuration: 2s
+hlsSegmentCount: 15
+hlsAllowOrigins: ["*"]
+
+srt: true
+srtAddress: 127.0.0.1:8890
+
+pathDefaults:
+  source: publisher
+  record: yes
+  recordPath: /home/user/data/recordings/%path/%s-%f
+  recordFormat: mpegts
+  recordPartDuration: 1s
+  recordSegmentDuration: 2s
+  recordDeleteAfter: 30m
+
+paths:
+  all_others:

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -125,15 +126,27 @@ func (s *Supervisor) Start(ctx context.Context) error {
 			}
 			time.Sleep(500 * time.Millisecond)
 		}
-		srt := fmt.Sprintf("srt://%s:%d?streamid=publish:%s:publisher:%s&pkt_size=1316",
-			s.cfg.SRTHost, s.cfg.SRTPort, m.CourtID, m.StreamToken)
-		push := exec.CommandContext(ctx, ff,
+		ingest := strings.TrimSpace(s.cfg.IngestURL)
+		var dest string
+		if ingest != "" {
+			dest = strings.TrimRight(ingest, "/") + "/" + m.CourtID + "?token=" + url.QueryEscape(m.StreamToken)
+		} else {
+			dest = fmt.Sprintf("srt://%s:%d?streamid=publish:%s:publisher:%s&pkt_size=1316",
+				s.cfg.SRTHost, s.cfg.SRTPort, m.CourtID, m.StreamToken)
+		}
+		args := []string{
 			"-hide_banner", "-loglevel", "warning",
 			"-fflags", "+genpts+igndts", "-avoid_negative_ts", "make_zero",
 			"-rtsp_transport", "tcp",
-			"-i", "rtsp://127.0.0.1:8555/"+m.CourtID,
-			"-c", "copy", "-f", "mpegts", srt,
-		)
+			"-i", "rtsp://127.0.0.1:8555/" + m.CourtID,
+			"-c", "copy", "-f", "mpegts",
+		}
+		if ingest != "" {
+			args = append(args, "-method", "PUT", dest)
+		} else {
+			args = append(args, dest)
+		}
+		push := exec.CommandContext(ctx, ff, args...)
 		if err := s.startCmd("srt-"+m.CourtID, push); err != nil {
 			log.Println("srt", m.CourtID, err)
 		}
@@ -257,6 +270,7 @@ func activateCloud(apiBase, token string) (*Config, error) {
 		VenueName        string `json:"venue_name"`
 		SRTHost          string `json:"srt_host"`
 		SRTPort          int    `json:"srt_port"`
+		IngestURL        string `json:"ingest_url"`
 		CloudflaredToken string `json:"cloudflared_token"`
 		Courts           []struct {
 			CourtID     string `json:"court_id"`
@@ -272,6 +286,7 @@ func activateCloud(apiBase, token string) (*Config, error) {
 		SetupToken:       token,
 		SRTHost:          data.SRTHost,
 		SRTPort:          data.SRTPort,
+		IngestURL:        data.IngestURL,
 		CloudflaredToken: data.CloudflaredToken,
 		VenueName:        data.VenueName,
 	}

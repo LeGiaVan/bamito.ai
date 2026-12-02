@@ -40,6 +40,14 @@ def alerts() -> Collection:
     return get_db()["alerts"]
 
 
+def audio_peaks() -> Collection:
+    return get_db()["audio_peaks"]
+
+
+def audio_peak_scans() -> Collection:
+    return get_db()["audio_peak_scans"]
+
+
 def seed_courts() -> None:
     now = datetime.now(timezone.utc)
     rows = [
@@ -91,6 +99,11 @@ def seed_courts() -> None:
     venues().create_index("setup_token", unique=True)
     agents().create_index("setup_token")
     alerts().create_index("created_at")
+    ttl = settings.buffer_seconds + 120
+    audio_peaks().create_index([("court_id", 1), ("t", 1)], unique=True)
+    audio_peaks().create_index("created_at", expireAfterSeconds=ttl)
+    audio_peak_scans().create_index([("court_id", 1), ("segment", 1)], unique=True)
+    audio_peak_scans().create_index("created_at", expireAfterSeconds=ttl)
 
 
 def find_court(court_id: str) -> dict | None:

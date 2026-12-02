@@ -19,6 +19,7 @@ type Config struct {
 	SetupToken       string    `json:"setup_token"`
 	SRTHost          string    `json:"srt_host"`
 	SRTPort          int       `json:"srt_port"`
+	IngestURL        string    `json:"ingest_url,omitempty"`
 	CloudflaredToken string    `json:"cloudflared_token,omitempty"`
 	VenueName        string    `json:"venue_name,omitempty"`
 	Maps             []Mapping `json:"maps"`

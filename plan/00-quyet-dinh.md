@@ -19,6 +19,9 @@ Không tự khóa mục dưới đây. Hỏi trước, ghi vào bảng này, r�
 | T7 | Frontend GĐ3 | HTML + `hls.js` do FastAPI serve. Không Next/SPA. | Ít stack, đủ mobile. |
 | B4 | Thương hiệu | **SportClip** trên landing/player; venue **Bamito Club**. | |
 | T14 | Auth chủ sân GĐ3 | Mật khẩu cookie (`ADMIN_PASSWORD`). Chưa OAuth. | |
+| T15 | Marker peak âm thanh | Heuristic RMS trên cloud, **không** phải AI highlight. Chấm trên timeline, giữ chip Vừa rồi/1/5/10 phút. Khung cắt kết thúc ~1.5s sau peak. | Worker ffmpeg quét segment TS; Mongo `audio_peaks`; gộp < 8s; tối đa 12 chấm / 30 phút. |
+| T5 | Domain / TLS | Tạm **Cloudflare quick tunnel** (`*.trycloudflare.com`) cho QR/iPhone. URL đổi mỗi lần bật tunnel. Domain cố định khi thuê VPS. | iPhone cần HTTPS. SRT Agent vẫn vào IP máy host:8890, không qua tunnel. |
+| T11 | Chỗ chạy cloud | Tạm **Docker Compose trên PC này**. Không Oracle (cần hold thẻ), không HF Docker (PRO). VPS VN chuyển khoản khi sẵn sàng. | Máy phải mở, tunnel phải chạy thì điện thoại mới vào được. |
 
 ## Chưa chốt — hỏi khi đụng tới
 
@@ -26,8 +29,6 @@ Các mục này **không chặn Giai đoạn 1**. Khi bắt đầu giai đoạn 
 
 | ID | Chủ đề | Giai đoạn | Gợi ý đang để trống |
 |---|---|---|---|
-| T5 | Domain / TLS | 4 | QR local `http://<LAN>:8080/c/...`. HTTPS khi lên VPS. |
-| T11 | Nhà VPS + region | 1→4 | Hỏi khi rời local lên máy thật. |
 | T12 | Logo sân thật | 3–4 | GĐ1 dùng PNG placeholder. Upload per sân hỏi khi làm dashboard. |
 | B3 | Giá gói tháng / số sân | 5 | Không cần để code Giai đoạn 1–4. |
 

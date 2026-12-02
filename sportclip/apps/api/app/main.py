@@ -5,31 +5,40 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
 from app.admin_api import router as admin_router
 from app.agent_api import router as agent_router
 from app.buffer import available_window, iso_to_epoch, select_segments
 from app.clips import ClipError, cut_and_watermark
 from app.config import settings
 from app.db import clips, courts, find_court, seed_courts
+from app.ingest_api import router as ingest_router
 from app.logo import ensure_logo
+from app.origin import apply_runtime_env
 from app.pages import router as pages_router
 from app.player_api import router as player_router
+from app.peaks import start as start_peaks
 from app.watchdog import start as start_watchdog
 
 app = FastAPI(title="SportClip API", version="0.1.0")
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 app.include_router(pages_router)
 app.include_router(agent_router)
+app.include_router(ingest_router)
 app.include_router(player_router)
 app.include_router(admin_router)
 
 
 @app.on_event("startup")
 def startup() -> None:
+    apply_runtime_env()
     Path(settings.recordings_dir).mkdir(parents=True, exist_ok=True)
     Path(settings.clips_dir).mkdir(parents=True, exist_ok=True)
     seed_courts()
     ensure_logo()
     start_watchdog()
+    start_peaks()
 
 
 class ClipIn(BaseModel):

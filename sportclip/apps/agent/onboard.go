@@ -40,6 +40,7 @@ func serveOnboard(dataDir string, onSaved func()) error {
 			"venue_name": cfg.VenueName,
 			"srt_host":   cfg.SRTHost,
 			"srt_port":   cfg.SRTPort,
+			"ingest_url": cfg.IngestURL,
 			"courts":     cfg.Maps,
 		})
 	})

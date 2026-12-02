@@ -31,6 +31,14 @@ class Settings(BaseSettings):
     admin_password: str = "sportclip"
     public_base: str = "http://192.168.110.114:8080"
     exe_dir: str = "/dist"
+    peak_window_seconds: float = 0.25
+    peak_merge_seconds: float = 8.0
+    peak_after_seconds: float = 1.5
+    peak_max_per_court: int = 12
+    peak_floor_db: float = -40.0
+    peak_percentile: float = 90.0
+    peak_min_delta_db: float = 6.0
+    peak_scan_batch: int = 12
 
 
 settings = Settings()

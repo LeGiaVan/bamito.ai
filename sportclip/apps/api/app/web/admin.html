@@ -22,6 +22,7 @@
     input, select { width:100%; padding:10px; border:1px solid var(--line); font:inherit; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
     .card { background:#fff; border:1px solid var(--line); padding:16px; }
+    .qrbox { width:160px; height:160px; margin:12px 0; background:#fff; }
     .muted { color:#5d7369; font-size:13px; }
     .token { font-family:ui-monospace,monospace; background:#f4f7f5; padding:10px; word-break:break-all; }
     ol { color:#4b6258; line-height:1.6; }
@@ -146,10 +147,15 @@
         <div class="card">
           <h3 style="margin:0 0 6px">${c.name}</h3>
           <div class="muted">${c.sport} · ${c.live ? "Camera online" : "Offline"} · ${c.clip_count} clip</div>
-          <div class="muted" style="margin:8px 0">${c.qr_url}</div>
+          <div class="qrbox" id="qr-${c.court_id}"></div>
+          <div class="muted" style="margin:8px 0;word-break:break-all">${c.qr_url}</div>
           <button class="btn" onclick="printQr('${c.qr_url}','${c.name}','${c.sport}')">In QR</button>
-          <a class="btn" href="${c.player_url}" target="_blank">Mở trang khách</a>
+          <a class="btn" href="${c.qr_url}" target="_blank">Mở trang khách</a>
         </div>`).join("");
+      rows.forEach(c => {
+        const box = document.getElementById("qr-" + c.court_id);
+        if (box) new QRCode(box, { text: c.qr_url, width: 160, height: 160 });
+      });
     }
     async function createCourt() {
       await api("/api/v1/admin/courts", {

@@ -79,7 +79,10 @@
       });
       courts = data.courts || [];
       box.className = "msg ok";
-      box.textContent = (data.venue_name || "Venue") + " · SRT " + data.srt_host + ":" + data.srt_port + " · " + courts.length + " sân";
+      const via = data.ingest_url
+        ? ("HTTPS ingest " + data.ingest_url)
+        : ("SRT " + data.srt_host + ":" + data.srt_port);
+      box.textContent = (data.venue_name || "Venue") + " · " + via + " · " + courts.length + " sân";
       render();
     } catch (e) {
       box.className = "msg err";

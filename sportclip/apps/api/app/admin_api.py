@@ -12,10 +12,22 @@ from pydantic import BaseModel, Field
 from app.buffer import available_window
 from app.config import settings
 from app.db import agents, clips, courts, find_court
+from app.origin import on_huggingface, public_origin
 from app.player_api import _camera_online
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 COOKIE = "sportclip_admin"
+
+
+def _player_origin(request: Request) -> str:
+    base = public_origin()
+    if base.startswith("http://") or base.startswith("https://"):
+        return base
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if host:
+        return f"{proto}://{host}".rstrip("/")
+    return str(request.base_url).rstrip("/")
 
 
 def _sign() -> str:
@@ -60,7 +72,14 @@ class CourtIn(BaseModel):
 def login(body: LoginIn, response: Response):
     if not hmac.compare_digest(body.password, settings.admin_password):
         raise HTTPException(status_code=401, detail="Sai mật khẩu.")
-    response.set_cookie(COOKIE, _sign(), httponly=True, samesite="lax", max_age=7 * 24 * 3600)
+    response.set_cookie(
+        COOKIE,
+        _sign(),
+        httponly=True,
+        samesite="lax",
+        secure=on_huggingface(),
+        max_age=7 * 24 * 3600,
+    )
     return {"ok": True, "venue": settings.venue_name}
 
 
@@ -79,7 +98,7 @@ def me(request: Request):
         "setup_token": settings.setup_token,
         "srt_host": settings.srt_public_host,
         "srt_port": settings.srt_public_port,
-        "public_base": settings.public_base.rstrip("/"),
+        "public_base": public_origin() or settings.public_base.rstrip("/"),
         "exe_ready": Path(settings.exe_dir).joinpath("SportClip-Setup.exe").is_file(),
     }
 
@@ -98,8 +117,8 @@ def list_courts(request: Request):
                 "name": court.get("name") or cid,
                 "sport": court.get("sport") or "",
                 "live": _camera_online(cid),
-                "player_url": f"/c/{cid}",
-                "qr_url": f"{str(request.base_url).rstrip('/')}/c/{cid}",
+                "player_url": f"{_player_origin(request)}/c/{cid}",
+                "qr_url": f"{_player_origin(request)}/c/{cid}",
                 "clip_count": clip_n,
                 "buffer_seconds": int(window[1] - window[0]) if window else 0,
             }

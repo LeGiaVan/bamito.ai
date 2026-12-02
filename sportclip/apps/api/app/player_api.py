@@ -14,6 +14,7 @@ from app.clips import ClipError, cut_and_watermark
 from app.config import settings
 from app.db import agents, clips, find_court
 from app.dvr import m3u8_for_court
+from app.peaks import peaks_for_session
 
 router = APIRouter(prefix="/api/v1/player", tags=["player"])
 
@@ -55,6 +56,7 @@ def session(court_id: str):
     hls = f"/api/v1/player/{court_id}/live/index.m3u8" if live else None
     buf = None
     suggestions = []
+    peaks = []
     if window:
         max_rewind = int(max(0, window[1] - window[0]))
         buf = {
@@ -70,6 +72,7 @@ def session(court_id: str):
         ):
             if max_rewind >= abs(offset):
                 suggestions.append({"label": label, "offset": offset, "hint": hint})
+        peaks = peaks_for_session(court_id, window)
     return {
         "venue": settings.venue_name,
         "court": {
@@ -85,6 +88,8 @@ def session(court_id: str):
         "clip_max": settings.clip_max_seconds,
         "clip_default": 20,
         "suggestions": suggestions,
+        "peaks": peaks,
+        "peak_after_seconds": settings.peak_after_seconds,
     }
 
 

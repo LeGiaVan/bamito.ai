@@ -11,6 +11,7 @@ demo_long.mp4
 # Runtime
 sportclip/data/
 sportclip/dist/
+sportclip/space-dist/
 **/__pycache__/
 **/*.pyc
 .venv/
